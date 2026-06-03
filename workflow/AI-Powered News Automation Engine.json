@@ -1,0 +1,258 @@
+{
+  "name": "AI-Powered News Automation Engine",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "020940c5-8ab9-44d7-ad7d-094cefd5f1f4",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a technology journalist.\n\nSummarize this headline in 2-3 sentences.\n\nHeadline:\n{{$json.title}}\n\nReturn exactly:\n\nSummary:\n<summary>\n\nWhy it matters:\n<why it matters>",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        768,
+        16
+      ],
+      "id": "6d5f7e85-ec43-469c-8e5b-8a3b843323bd",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxTokens": 1000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        768,
+        208
+      ],
+      "id": "4aae0dc2-ffca-4657-814c-a6f1c30fbf74",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "K0hX6VClRgZWmYYB",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://hn.algolia.com/api/v1/search?tags=front_page",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "f4771f84-3c58-43a7-b13d-21bf7860e108",
+      "name": "News",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const hits = $json.hits;\n\nreturn hits.map(article => ({\n  json: {\n    title: article.title || article.story_title,\n    url: article.url || article.story_url,\n    points: article.points || 0\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "66944b5a-68e9-47d5-8c35-d03917084f6e",
+      "name": "Extract News"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nitems.sort((a, b) => b.json.points - a.json.points);\n\nreturn items.slice(0, 10);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        -128
+      ],
+      "id": "26d3c19f-f5dc-4a84-98d3-cf193a1fc117",
+      "name": "Top 10 News"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $input.all();\n\nlet html = `\n<html>\n<body style=\"font-family:Arial,sans-serif;max-width:900px;margin:auto;padding:20px\">\n\n<h1 style=\"color:#2563eb\">\n📰 Daily Tech Digest\n</h1>\n\n<p>\nTop 10 Technology Stories of the Day\n</p>\n\n<hr>\n`;\n\narticles.forEach((article,index)=>{\n\nhtml += `\n<div style=\"margin-bottom:35px\">\n\n<h2 style=\"font-size:24px;color:#111827\">\n${index+1}. ${article.json.title}\n</h2>\n\n<p style=\"font-size:16px;line-height:1.7\">\n${article.json.text}\n</p>\n\n<p>\n<a href=\"${article.json.url}\"\ntarget=\"_blank\"\nstyle=\"font-weight:bold;color:#2563eb\">\n🔗 Read Full Article\n</a>\n</p>\n\n</div>\n\n<hr>\n`;\n});\n\nhtml += `\n<p style=\"color:#6b7280\">\nGenerated automatically by n8n AI News Digest\n</p>\n\n</body>\n</html>\n`;\n\nreturn [{\n  json:{\n    html:html\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        -112
+      ],
+      "id": "b022470f-f8d0-4d4d-8538-744ef13ac799",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "being.anujj@gmail.com",
+        "subject": "=Daily Tech Digest",
+        "message": "={{$json.html}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1632,
+        -112
+      ],
+      "id": "ad2e218d-1df8-4cc2-aa0a-6f2152abe108",
+      "name": "Send a message",
+      "webhookId": "3da11500-ce59-4131-ac2a-582bc455aed3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "jTM0jzgAnIVP8Ky3",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1072,
+        -112
+      ],
+      "id": "cec4f5f1-edf6-4740-96ca-3a29e3ebdb37",
+      "name": "Merge"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "News": {
+      "main": [
+        [
+          {
+            "node": "Extract News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract News": {
+      "main": [
+        [
+          {
+            "node": "Top 10 News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top 10 News": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "768f8be6-1a60-4511-8508-023f3e749491",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b00fddf8de77f88faa97a7ad3d36e55ff44e64d392646393e7447a6f0a6febd6"
+  },
+  "nodeGroups": [],
+  "id": "DTqnxY8x1NxeMJwG",
+  "tags": []
+}
